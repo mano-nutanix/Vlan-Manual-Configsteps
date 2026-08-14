@@ -1,0 +1,32 @@
+enable
+configure terminal
+vlan 100
+   name cluster_1234_VLAN100
+   exit
+interface Vlan100
+   ip address 192.168.1.1/24
+   no shutdown
+   exit
+interface Ethernet1
+   switchport mode trunk
+   switchport trunk allowed vlan add 100
+   exit
+
+interface Ethernet2
+   switchport mode trunk
+   switchport trunk allowed vlan add 100
+   exit
+write memory
+enable
+configure terminal
+ interface Ethernet1
+   switchport trunk allowed vlan remove 100
+   exit
+
+interface Ethernet2
+   switchport trunk allowed vlan remove 100
+   exit
+no vlan 100
+
+
+
