@@ -1,6 +1,7 @@
-from models.dyanamic_vlan_service import ReserveRequest
+from models.switch import ReserveRequest,ReleaseRequest
 from fastapi import APIRouter
 from .manager import DynamicVLANService as Manager
+from fastapi.responses import JSONResponse
 dynamic_vlan_router = APIRouter(prefix="/dynamic_vlan", tags=["Dynamic VLAN Service"])
 
 class DynamicVLANManager:
@@ -11,10 +12,10 @@ class DynamicVLANManager:
 
         # Call the core service
         data = Manager.reserve(request.model_dump())
-        return {"status": "SUCCESS", "data": data}
+        return JSONResponse(content=data)
 
     @dynamic_vlan_router.post("/release")
-    def release_vlan(request: ReserveRequest):
+    def release_vlan(request: ReleaseRequest):
         """API Endpoint to Release a VLAN"""
         data = Manager.release(request.model_dump())
-        return {"status": "SUCCESS", "data": data}
+        return JSONResponse(content=data)

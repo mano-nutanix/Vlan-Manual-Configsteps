@@ -1,148 +1,104 @@
 from netmiko import ConnectHandler
+class AristaSwitchDriver:
+    """Handles SSH connection and CLI commands to an Arista switch."""
 
-
-class SwitchConfig:
-
-    @staticmethod
-    def configure_vlan(data: dict):
-        """
-        Configure a VLAN on the Arista switch.
-        """
-
-        switch_ip = data.get("switch_ip")
-        username = data.get("username")
-        password = data.get("password")
-
-        vlan_id = data.get("vlan_id")
-        vlan_name = data.get("vlan_name")
-        ports = data.get("tagged_ports", [])
-
-        device = {
+    def __init__(self, switch_ip, username, password):
+        self.device = {
             "device_type": "arista_eos",
             "host": switch_ip,
             "username": username,
             "password": password,
         }
 
-        connection = None
+        self.connection = None
 
+    def connect(self):
+        """Establish SSH connection to the switch."""
+
+        print(f"Connecting to switch {self.device['host']}...")
+
+        self.connection = ConnectHandler(**self.device)
+
+        self.connection.enable()
+
+        print("Connected successfully.")
+
+    def disconnect(self):
+        """Close the SSH connection."""
+
+        if self.connection:
+            self.connection.disconnect()
+            print("Disconnected from switch.")
+
+    def provision_vlan(
+        self,
+        vlan_id: int,
+        vlan_name: str,
+        gateway_ip: str,
+        ports: list[str],
+    ) -> bool:
+        """Create VLAN and allow it on the requested ports."""
+
+        print(f"Provisioning VLAN {vlan_id}...")
         try:
-            print(f"--> Connecting to switch {switch_ip}")
-
-            connection = ConnectHandler(**device)
-            connection.enable()
-
-            print(f"--> Creating VLAN {vlan_id}")
-
             commands = [
                 f"vlan {vlan_id}",
                 f"name {vlan_name}",
-                "exit"
+                "exit",
+                f"interface Vlan{vlan_id}",
+                f"ip address {gateway_ip}",
+                "no shutdown",
+                "exit",
             ]
 
-            # Configure the required ports
             for port in ports:
                 commands.extend([
                     f"interface {port}",
                     "switchport mode trunk",
                     f"switchport trunk allowed vlan add {vlan_id}",
-                    "exit"
+                    "exit",
                 ])
 
-            output = connection.send_config_set(commands)
-
-            # Save configuration
-            connection.send_command("write memory")
-
-            return {
-                "success": True,
-                "operation": "configure_vlan",
-                "vlan_id": vlan_id,
-                "vlan_name": vlan_name,
-                "ports": ports,
-                "switch_output": output
-            }
-
+            output = self.connection.send_config_set(commands)
+            print(output)
+            return True
         except Exception as e:
-
-            return {
-                "success": False,
-                "operation": "configure_vlan",
-                "error": str(e)
-            }
-
+            print("unable to configure the switch,error occured")
+            print(f'error: - {e}')
+            return False
         finally:
+            # dicsonnect the switch
+            self.disconnect()
+            
+    def release_vlan(
+        self,
+        vlan_id: int,
+        ports: list[str],
+    ):
+        """Remove VLAN from ports and delete the VLAN."""
 
-            if connection:
-                connection.disconnect()
-                print("--> Disconnected from switch")
-
-    @staticmethod
-    def release_vlan(data: dict):
-        """
-        Remove VLAN from the Arista switch.
-        """
-
-        switch_ip = data.get("switch_ip")
-        username = data.get("username")
-        password = data.get("password")
-
-        vlan_id = data.get("vlan_id")
-        ports = data.get("tagged_ports", [])
-
-        device = {
-            "device_type": "arista_eos",
-            "host": switch_ip,
-            "username": username,
-            "password": password,
-        }
-
-        connection = None
-
+        print(f"Releasing VLAN {vlan_id}...")
         try:
-            print(f"--> Connecting to switch {switch_ip}")
-
-            connection = ConnectHandler(**device)
-            connection.enable()
-
-            print(f"--> Releasing VLAN {vlan_id}")
-
             commands = []
 
-            # Remove VLAN from the ports
             for port in ports:
                 commands.extend([
                     f"interface {port}",
                     f"switchport trunk allowed vlan remove {vlan_id}",
-                    "exit"
+                    "exit",
                 ])
 
-            # Delete VLAN
             commands.append(f"no vlan {vlan_id}")
 
-            output = connection.send_config_set(commands)
+            output = self.connection.send_config_set(commands)
 
-            # Save configuration
-            connection.send_command("write memory")
-
-            return {
-                "success": True,
-                "operation": "release_vlan",
-                "vlan_id": vlan_id,
-                "ports": ports,
-                "switch_output": output
-            }
+            return output
 
         except Exception as e:
-
-            return {
-                "success": False,
-                "operation": "release_vlan",
-                "error": str(e)
-            }
-
+            
+            print("unable to configure the switch,error occured")
+            print(f'error: - {e}')
+            return False
         finally:
-
-            if connection:
-                connection.disconnect()
-                print("--> Disconnected from switch")
+            # dicsonnect the switch
+            self.disconnect()

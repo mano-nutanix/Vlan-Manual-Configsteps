@@ -1,3 +1,5 @@
 fastapi
 pydantic
 uvicorn
+netmiko
+python-dotenv==1.2.3
